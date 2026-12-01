@@ -1,0 +1,1 @@
+export default function handler(req,res){res.setHeader('Cache-Control','no-store');res.setHeader('Content-Type','application/json');res.end(JSON.stringify({cloudConfigured:!!(process.env.SUPABASE_URL&&process.env.SUPABASE_SECRET_KEY),whisperConfigured:!!(process.env.WHISPER_SERVICE_URL&&process.env.WHISPER_SERVICE_TOKEN),bibleMirrored:!!process.env.BIBLE_API_BASE_URL}));}

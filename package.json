@@ -1,5 +1,5 @@
 {
-  "name": "techmemo",
+  "name": "techbible",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,5 +11,9 @@
   },
   "dependencies": {
     "jose": "^6.1.0"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8",
+    "linkedom": "^0.18.15"
   }
 }

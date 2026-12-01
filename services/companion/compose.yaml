@@ -1,0 +1,27 @@
+services:
+  companion:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      COMPANION_TOKEN: ${COMPANION_TOKEN:?Set a private token of at least 32 characters}
+      ALLOWED_AUDIO_HOST: ${ALLOWED_AUDIO_HOST:?Set your Supabase project host without https}
+      WHISPER_MODEL: ${WHISPER_MODEL:-base}
+      DATA_ROOT: /data
+    volumes:
+      - companion-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3
+  bible-download:
+    build: .
+    profiles: ["setup"]
+    entrypoint: ["python", "download_bible.py", "--destination", "/data/bible"]
+    volumes:
+      - companion-data:/data
+volumes:
+  companion-data:

@@ -1,107 +1,148 @@
-# TechMemo
+# techBible
 
-A technical accounting workspace for investigating accounting issues, collaborating on evidence, and preparing reviewed memos.
+A mobile-first space to record sermons and talks, take personal notes, transcribe with self-hosted OpenAI Whisper, and read selected Bible translations offline.
 
-## Current behavior
+The accounting product has been replaced. Existing sign-in accounts still work. Old TechMemo project tables are untouched, and the former API/tests are archived in `legacy/` for reference; they are not deployed or run by the new app.
 
-- Every signed-in account has its own workspace. New accounts start with no projects.
-- Accounting issues are private projects stored in Supabase Postgres. Only the owner and accepted invitees can access a project.
-- Owners invite people by email and receive a link to share. Invitations expire after seven days, require the invited verified email, and are consumed atomically. Creating a link does **not** send an invitation email automatically.
-- Collaborators can discuss, attach evidence, propose excerpts and start permitted private conversations. Only the owner can approve or delete approved evidence and create/edit memo versions. Deleting evidence excludes it from future generated drafts; previous memo versions and the original source remain intact. Other participants can read shared memos and approved excerpts.
-- Server-side membership checks protect every project read/write. Private conversations are visible only to selected participants. A proposed excerpt is explicitly sent to the project owner for review; approval shares only that excerpt with the project.
-- Changes are saved to Supabase. Visible pages check for remote changes approximately every three seconds. Updates preserve unsent chat text, focus, cursor position and message scroll position. Sync pauses during memo editing, dialogs, local saves and text composition; hidden tabs pause requests. Returning to the tab checks immediately. Revision checks reject conflicting saves rather than overwriting someone else’s work. A conflict stops autosaving: keep any needed text, reload and reapply it.
-- TechMemo and the account menu stay fixed in the sidebar; only navigation scrolls. The sidebar can collapse. Conversations is fixed to the viewport with scrollable message history; the middle project header and tabs stay fixed while their content scrolls independently.
+## What is implemented
 
-The old shared Northstar/Harbor organizations, demo identities and seeded accounting issues have been removed. Existing browser demo data is not imported or read. Google and password accounts with the same email are separate identities; they are not automatically linked.
+- A responsive personal library with phone navigation and an installable web-app shell.
+- Microphone recording with pause/resume and five-second audio chunks stored in IndexedDB. Available chunks are recovered when reopening after an interruption. An audio-import alternative is available.
+- Persistent device notes, timestamps, verse quotations, an editable transcript and exports of notes/audio.
+- Account-scoped device libraries and optional private cloud sync through Supabase. Audio uploads go directly to signed private Storage URLs, avoiding Vercel's request-body limits. Concurrent cloud note changes are rejected with revision checks.
+- A Bible reader powered by the Free Use Bible API, including real translation metadata, book/chapter navigation and per-translation license links. The bundled John 1 BSB passage is genuine provider text, not generated content.
+- Translation selection, full chapter-by-chapter device downloads, progress/cancel/resume, removal and offline reading. A translation is marked complete only after all its chapters have been cached.
+- A Docker companion that runs local Whisper jobs and serves the entire official Bible API archive from a persistent volume.
 
-## Activate project storage (required)
+No audio is sent to OpenAI's hosted API. Whisper inference runs on the companion machine. The current transcription flow uses private Supabase audio storage as transport to that machine, so transcription requires a connection; recording, local notes and downloaded Bible reading do not.
 
-1. In your existing Supabase project, open **SQL Editor → New query**.
-2. Paste and run [supabase/migrations/001_personal_projects.sql](supabase/migrations/001_personal_projects.sql) **once**. It creates project, membership and invitation tables plus atomic create/accept functions. Tables have RLS enabled and no public or authenticated-client access; only the server role can access them. Do not disable RLS or add permissive browser policies.
-3. From **Supabase → Project Settings → API Keys**, obtain a **secret key** (starts `sb_secret_`; legacy `service_role` also works).
-4. In **Vercel → TechMemo → Settings → Environment Variables → Production**, add `SUPABASE_SECRET_KEY`. This is a **server-only** key, distinct from `SUPABASE_PUBLISHABLE_KEY`. Never put it in browser code, chat or Git.
-5. Keep `SUPABASE_URL`, `APP_URL` and `AUTH_SECRET`, then redeploy `main`.
-6. Test with two separate accounts: each should start empty. Account A creates an issue, opens **Members**, enters B’s email and creates an invitation link. Send it to B. B opens it and explicitly accepts while signed in with that email. Both then see that project; their other projects remain private. A third account must not gain access to either the project URL/API or B’s invitation.
-
-Until the migration and server-only key are installed, the workspace shows a setup error. It does not fall back to shared demo projects or pretend that local storage is secure project isolation.
-
-### Access model
-
-The Node.js project API verifies the app’s signed HTTP-only session and uses that identity for ownership and membership checks. Browser-supplied account IDs, owners and member lists are not trusted. Supabase’s secret key bypasses RLS, so the server API performs authorization itself; the database is closed to direct public/client access. Keep this key server-only. See [Supabase security guidance](https://supabase.com/docs/guides/database/postgres/row-level-security).
-
-The schema supports existing Google account IDs and Supabase email-account IDs without requiring a Google user to have a Supabase Auth record. Display names and email addresses are read from verified sign-in sessions and saved with project memberships.
-
-Private channel content remains private when a participant saves a filtered project snapshot. New messages/files must belong to the current author and an accessible channel; approval and memo-version changes are owner-only. Older versions/messages cannot be silently overwritten. Chat lists show project members by name and named group chats. Anyone can start a direct chat with another project member or create a group with selected members; the owner is not automatically included. Existing chats retain their current participants. Delete chat removes a direct or group conversation from your own list without erasing other participants’ history or project evidence. New chat lets you reopen it. Everyone cannot be deleted. Project data is capped at 2 MB and memo history at 100 versions in this proof of concept.
-
-Company SSO and domain-restricted corporate invitations are not implemented. Current Google/email accounts can invite any email address. Removing collaborators, revoking invitations, WebSocket-based realtime editing and automated invitation emails are not implemented yet.
-
-## Vercel deployment
-
-Import `samensah/techmemo`, production branch **main**, repository root. `vercel.json` uses **Other**, runs `npm ci --ignore-scripts`, builds with `node scripts/build-static.mjs`, and publishes `dist/`. Node.js functions in `api/auth.js` and `api/projects.js` handle account and project requests. `.vercelignore` excludes the optional Python API and model dependencies.
-
-| Environment variable | Purpose |
-| --- | --- |
-| `APP_URL` | `https://techmemo-smoky.vercel.app` (HTTPS origin only) |
-| `AUTH_SECRET` | Private random session-signing secret, at least 32 bytes; generate with `openssl rand -base64 32` |
-| `GOOGLE_CLIENT_ID` | Google OAuth web client ID |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
-| `SUPABASE_URL` | Your project URL, e.g. `https://project-ref.supabase.co` |
-| `SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key or legacy anon key, for email Auth |
-| `SUPABASE_SECRET_KEY` | Server-only Supabase secret key, for project database access |
-
-Set variables in Vercel and redeploy after changing them. `.env.example` is documentation, not deployed configuration. Do not use Next.js `NEXT_PUBLIC_` prefixes for this project.
-
-## Google sign-in
-
-1. Create/select a Google Cloud project and complete **Google Auth Platform → Branding / Audience**. Choose External if supporting personal Google accounts; add test users when required by Google’s testing settings.
-2. Create a **Web application** client. Leave **Use this client for an AI-powered agent** unchecked; this client only signs people in.
-3. Register this exact authorized redirect URI:
-
-   ```text
-   https://techmemo-smoky.vercel.app/api/auth/callback
-   ```
-
-4. Add the two Google variables from the table above and redeploy. The flow requests only `openid email profile`, uses state/nonce/PKCE, verifies token signatures and claims, and issues a secure HTTP-only app session. Test login, reload and logout.
-
-Reference: [Google web-server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server).
-
-## Email/password signup and verification
-
-1. In Supabase **Authentication → Sign In / Providers**, enable signups and the **Email** provider. Keep **Confirm email ON** and require passwords of at least 12 characters.
-2. Set **Authentication → URL Configuration → Site URL** to `https://techmemo-smoky.vercel.app` without a trailing slash.
-3. Keep the default confirmation email. Supabase verifies the address and redirects to TechMemo; the app removes returned provider tokens from the URL and asks for password login. No email-template editing is required.
-4. Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel, keeping `APP_URL` and `AUTH_SECRET`, then redeploy.
-5. Register with full name, email and a password (12 characters minimum, 128 bytes maximum). Confirm the email, then log in. Signup does not issue an app session. Unverified accounts cannot log in. `/#resend` requests a fresh confirmation email.
-
-Supabase’s built-in email delivery only supports project-team addresses with strict limits. Configure **custom SMTP** in Supabase for other users. Provider rate limits apply; calls proxied through Vercel may share the server’s IP-based limits. See [SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp) and [rate limits](https://supabase.com/docs/guides/auth/rate-limits).
-
-Optional: when template editing is available, [templates/confirm-signup.html](templates/confirm-signup.html) links to the custom confirmation page, which consumes the email token only after an explicit confirmation POST. Default templates remain supported.
-
-Email accounts are stored and hashed by Supabase Auth. Password reset and account linking are not implemented. App sessions last eight hours and are not individually revocable: deleting/banning a user or changing a password does not invalidate an existing app cookie before expiry. Rotate `AUTH_SECRET` to invalidate all sessions when needed.
-
-## Memo generation and attachments
-
-Without a model service, memos use a deterministic outline from approved evidence; the UI labels this as a local template. Research links are starting points, not authoritative retrieved paragraph citations. Professionals must validate guidance and approve conclusions.
-
-Projects store clipped extracted text, filenames and metadata, not uploaded binary files. PDF/DOCX/XLSX extraction requires the optional Python backend. An encrypted binary object-storage workflow, stronger accounting models and authoritative licensed research retrieval remain future work.
-
-### Optional local Python model server
+## Quick local preview
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r api/requirements.txt
-uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
+npm ci
+npm run build
+python3 -m http.server 8080 --directory dist
 ```
 
-This experimental backend uses Hugging Face `gpt2` and `sentence-transformers/all-MiniLM-L6-v2`. It is not configured for the hosted project/auth APIs and accepts anonymous local requests: **do not expose it publicly**. GPT-2 is not a reliable accounting expert. Authentication and persistent workspace testing should use the Vercel deployment and its Node.js functions.
+Open `http://localhost:8080/workspace.html`. A device-only library works without an account or cloud services. Microphone recording requires a secure context: HTTPS or localhost. An HTTP LAN IP opened on a phone generally does not qualify; use the Vercel HTTPS deployment to test the phone microphone.
 
-## Development and verification
+The static server cannot run auth/cloud API functions. The Bible reader starts with a bundled catalogue and John 1; other online passages and full translation downloads require the Vercel Bible proxy or a matching API server. This avoids pretending that all Bible content is bundled into the website.
+
+## Deploy on the existing Vercel project
+
+The repository name and existing production hostname are unchanged. The product shown to users is **techBible**. `vercel.json` publishes the static frontend and routes the small Node.js auth, Bible and recording functions. Whisper, model weights, Docker services, the Bible archive and archived accounting code are excluded from the Vercel deployment.
+
+1. Run [supabase/migrations/002_techbible.sql](supabase/migrations/002_techbible.sql) **once** in your Supabase SQL Editor. It adds `tb_recordings` and the private `techbible-audio` bucket. It does not delete accounts or old projects. The earlier accounting migration is not needed for a fresh techBible setup.
+2. Retain the existing auth environment variables below. Add the companion variables after deploying Docker.
+3. Check Supabase's project-wide Storage upload limit as well as the bucket limit. The application caps files at 128 MB; your Supabase plan/project setting can impose a lower limit. Long recordings may need shorter parts if that limit is lower.
+4. Redeploy `main` and test recording/import, cloud Sync and account isolation before using important recordings.
+
+| Vercel variable | Value |
+| --- | --- |
+| `APP_URL` | Your canonical HTTPS origin; currently `https://techmemo-smoky.vercel.app` |
+| `AUTH_SECRET` | Existing private session-signing secret, at least 32 bytes |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Existing Google OAuth web client credentials |
+| `SUPABASE_URL` | Your Supabase project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Publishable/legacy anon key for email Auth |
+| `SUPABASE_SECRET_KEY` | **Server-only** secret key for the owner-checked database and Storage API |
+| `WHISPER_SERVICE_URL` | Public HTTPS address of your companion, e.g. `https://companion.your-domain.example` |
+| `WHISPER_SERVICE_TOKEN` | Same private value as Docker's `COMPANION_TOKEN` |
+| `BIBLE_API_BASE_URL` | `https://companion.your-domain.example/bible/api` after the archive is installed |
+
+Without `BIBLE_API_BASE_URL`, the Bible proxy reads from `https://bible.helloao.org/api`. Setting a mirror URL does not install the archive: run the Docker installer below first. Missing cloud setup does not prevent local recording or note-taking; Settings explains the connection state.
+
+Never put real secrets in Git or chat. `.env.example` only documents variable names; it does not configure Vercel. Keep server-secret keys out of `NEXT_PUBLIC_` variables and browser code.
+
+### Existing Google/email accounts
+
+The Google callback remains `/api/auth/callback` on `APP_URL`; existing credentials and accounts continue working. You may update Google Auth Platform's app branding to techBible without changing the client secret. If you later change the domain, update `APP_URL`, the Google authorized callback and Supabase Site URL together.
+
+Email signup still requires Supabase **Allow new users to sign up**, **Email provider**, and **Confirm email** enabled. Set the minimum password length to 12 and the Site URL to `APP_URL`. The default confirmation email works; the optional [custom template](templates/confirm-signup.html) is rebranded. For delivery to non-team addresses, configure custom SMTP in Supabase. No billing or enterprise SSO is enabled. Password reset is still not connected.
+
+App session cookies retain their existing internal identifier to avoid signing out every existing user. They expire after eight hours and are not individually revocable; rotating `AUTH_SECRET` invalidates all sessions. Google and password identities are not automatically linked.
+
+## Run the companion Docker service
+
+Requirements: Docker Compose, persistent disk with **at least 20 GB initially free** and enough additional space for the archive's actual uncompressed size, plus sufficient RAM/CPU for your chosen Whisper model. The installer checks space before extraction. A CPU-only starting configuration uses the `base` model; larger models cost more memory and time.
+
+```bash
+cd services/companion
+cp .env.example .env
+```
+
+Edit the ignored `.env` file:
+
+```text
+COMPANION_TOKEN=<generate with openssl rand -base64 32>
+ALLOWED_AUDIO_HOST=<your-project>.supabase.co
+WHISPER_MODEL=base
+```
+
+Then:
+
+```bash
+docker compose up --build -d companion
+curl http://127.0.0.1:8001/health
+```
+
+The service listens on loopback by default. Vercel cannot reach `127.0.0.1` on your computer: expose the companion through your own **HTTPS reverse proxy or secure HTTPS tunnel**, then set `WHISPER_SERVICE_URL` and the matching token in Vercel. Keep `/jobs` protected by its bearer token; do not put that token in frontend settings. No browser-to-companion CORS exception is required because the Node API brokers requests.
+
+### Install every Bible API file on the server
+
+```bash
+docker compose --profile setup run --rm bible-download
+```
+
+This downloads the official `https://bible.helloao.org/api.zip` (listed by the provider as about 1.5 GB compressed), validates paths/ZIP integrity, extracts the **whole archive**, and checks every advertised translation's books and chapters before atomically activating the mirror. License metadata and all other files in the archive are retained on the server. Previous releases are retained; reinstalling needs room for both old and new releases. The reader exposes translation JSON endpoints; the rest of the archive remains on the volume.
+
+Check `/health`: `bible_mirror_ready` must be true. Set `BIBLE_API_BASE_URL` in Vercel to the companion's `/bible/api` URL, redeploy, then confirm a chapter loads from that mirror. Each phone still downloads only the translations its user chooses. The full archive is not put into Git, the Vercel bundle or every phone.
+
+**The full archive is not included or downloaded by this code change.** This command installs it on the machine you choose; deployment credentials and persistent host storage are outside the repository.
+
+### Whisper model and jobs
+
+Whisper uses the official `openai-whisper` Python package and ffmpeg. Model weights download on first inference and persist in the Docker volume. You can pre-download them:
+
+```bash
+docker compose exec companion python -c "import os, whisper; whisper.load_model(os.getenv('WHISPER_MODEL', 'base'), download_root='/data/models')"
+```
+
+In the app: finish or import a recording → **Sync** → **Transcript → Transcribe with Whisper**. The server checks ownership, creates a short-lived signed audio download, and submits it to the companion. One worker processes jobs; the browser polls progress. Review and correct the output. Transcript text/timestamps are saved locally when ready; **Sync again** to store the result in the cloud. The UI prevents editing the transcript while that job is running; notes remain editable.
+
+A failed/interrupted job can be retried using the same transcription action. Job state persists across restarts; queued/running jobs become retryable failures after restart. Temporary audio files are removed after processing. Transcription job files older than seven days are removed at companion startup. Deleting a synced talk also asks the companion to remove its completed job; a running job must finish first.
+
+## Device/offline behavior and phone limits
+
+- Install from your browser's **Add to Home Screen / Install app** option after opening online. The app shell and a small starter passage are cached. No authenticated API response or signed audio URL is cached by the service worker.
+- Offline Bible packages are public text and are shared within the device/browser. Talks are listed by the current account's ID, or in an explicitly separate device-only library. A device-only library is not automatically uploaded or migrated when signing in.
+- Device audio/notes are stored in IndexedDB. They are not an encrypted vault; someone with access to the browser/device can inspect local storage. The last signed-in profile can reopen its local library offline; this does not authorize cloud access.
+- Browser storage can be evicted. Request persistent storage from Offline translations, and export important notes/audio. Use **Keep audio on this device** after opening a cloud recording on another phone if you want offline playback there.
+- Keep the app open while recording. Calls, screen locking, background suspension and browser crashes can interrupt capture. Periodic chunks allow best-effort recovery but cannot guarantee uninterrupted background recording or preservation of the final unsaved seconds. This is a web app, not a native background-audio service.
+- Downloading a full translation makes many chapter requests and may take time/data. Cancelling keeps partial chapters; resuming reuses them. A partial package is never marked complete.
+- Sync is explicit. New edits made while an upload is in flight remain local and are not overwritten; sync again for those edits. Concurrent cloud revisions produce a conflict instead of silently replacing another device's notes. No sharing, live collaboration, speaker diarization or AI-written sermon summaries are implemented.
+
+## Verification
 
 ```bash
 npm ci
 npm test
 npm run build
+docker compose --env-file services/companion/.env.example -f services/companion/compose.yaml config --quiet
 ```
 
-Tests use mocked database requests and locally signed auth tokens. They do not substitute for applying the SQL migration and testing live accounts. See [tests/MANUAL_TESTS.md](tests/MANUAL_TESTS.md). A static file server can preview public pages, but cannot run account/project functions. The workspace requires sign-in and a configured database.
+Python companion tests need only its lightweight web dependencies, without Whisper weights:
+
+```bash
+python -m venv .venv-tests
+source .venv-tests/bin/activate
+pip install fastapi httpx
+python -m unittest discover -s tests -p 'test_companion.py'
+```
+
+Tests cover account-scoped cloud access, signed audio handoff, device persistence and chunk recovery, actual Bible fixture parsing, complete/partial offline downloads, the browser application's library/notes routes, auth and companion path/token/queue guards. They mock microphone/model behavior and remote services. A real phone microphone, a built Docker image, live Supabase migration, full archive installation and real Whisper inference must still be tested on the deployment. See [tests/MANUAL_TESTS.md](tests/MANUAL_TESTS.md).
+
+## Primary sources
+
+- [OpenAI Whisper](https://github.com/openai/whisper) — local inference and model requirements.
+- [Free Use Bible API: getting started](https://bible.helloao.org/docs/guide/getting-started.html) and [downloads](https://bible.helloao.org/docs/guide/downloads.html).
+- [Supabase signed uploads](https://supabase.com/docs/reference/javascript/storage-from-createsigneduploadurl) and [private signed downloads](https://supabase.com/docs/reference/javascript/storage-from-createsignedurl).

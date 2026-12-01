@@ -11,16 +11,16 @@
       "destination": "/api/auth?action=:action"
     },
     {
-      "source": "/api/projects/accept",
-      "destination": "/api/projects?action=accept"
+      "source": "/api/bible/:path*",
+      "destination": "/api/bible?path=:path*"
     },
     {
-      "source": "/api/projects/:id/invites",
-      "destination": "/api/projects?id=:id&action=invite"
+      "source": "/api/recordings/:id/:action",
+      "destination": "/api/recordings?id=:id&action=:action"
     },
     {
-      "source": "/api/projects/:id",
-      "destination": "/api/projects?id=:id"
+      "source": "/api/recordings/:id",
+      "destination": "/api/recordings?id=:id"
     }
   ]
 }
