@@ -21,12 +21,12 @@ test('mobile-ready library opens real notes and preserves typing when navigating
   const file=String(path).includes('available_translations')?'catalog.json':String(path).includes('books.json')?(String(path).includes('eng_kjv')?'eng_kjv-books.json':'BSB-books.json'):String(path).startsWith('/api/bible/')?(String(path).includes('eng_kjv')?'eng_kjv-JHN-1.json':'BSB-JHN-1.json'):String(path).replace('assets/bible/','');
   return new Response(await readFile(new URL(`../assets/bible/${file}`,import.meta.url),'utf8'));
  };
- document.querySelector('#dialog').close=()=>{};
+ document.querySelector('#dialog').close=()=>{};document.querySelector('#dialog').showModal=()=>{};
  await import('../assets/app.js');
  const until=async condition=>{for(let i=0;i<80&&!condition();i++)await new Promise(resolve=>setTimeout(resolve,5));assert(condition());};
  await until(()=>!!document.querySelector('.library-page'));
  assert.equal(document.querySelectorAll('.mobile-nav button').length,4);
- assert.match(document.body.textContent,/techBible/);assert(!document.body.textContent.includes('Northstar'));
+ assert.match(document.body.textContent,/takeNotes/);assert(!document.body.textContent.includes('Northstar'));
  document.querySelector('[data-action="new-talk"]').click();
  await until(()=>!!document.querySelector('#talk-notes'));
  const field=document.querySelector('#talk-notes');field.value='A reflection written just before switching pages.';field.dispatchEvent(new window.Event('input',{bubbles:true}));
@@ -36,6 +36,9 @@ test('mobile-ready library opens real notes and preserves typing when navigating
  const records=await device.library('studio-alice');assert.equal(records.length,1);assert.equal(records[0].notes,field.value);
  assert.match(document.querySelector('.reader-content').textContent,/In the beginning was the Word/);
  location.hash=`talk/${records[0].id}`;await until(()=>!!document.querySelector('#talk-notes'));
+ assert(!document.querySelector('.talk-heading'));
+ assert(!document.querySelector('[data-tab="scripture"]'));
+ assert(!document.querySelector('.tiny-check'));
  const notesBeforeToggle=document.querySelector('#talk-notes').value;
  assert(document.querySelector('.sidebar-brand-row [data-action="toggle-left-pane"]'));
  assert(document.querySelector('.studio-topbar [data-action="new-talk"]'));
@@ -67,6 +70,7 @@ test('mobile-ready library opens real notes and preserves typing when navigating
  assert(document.querySelector('[data-verse="3"]').classList.contains('selected'));
  assert.equal(document.querySelector('[data-bible="verse"] option[selected]').value,'3');
  assert.equal(document.querySelector('#talk-notes').value,notesBeforeToggle);
+ document.querySelector('[data-action="account"]').click();
  document.querySelector('[data-action="sync"]').click();await until(()=>!!releaseSync);
  const edited=document.querySelector('#talk-notes');edited.value='New notes typed during a pending upload.';edited.dispatchEvent(new window.Event('input',{bubbles:true}));releaseSync();
  await until(()=>document.querySelector('[data-action="sync"]')?.disabled===false);
@@ -108,12 +112,17 @@ test('mobile-ready library opens real notes and preserves typing when navigating
  await until(()=>!!document.querySelector('[data-action="stop"]'));
  document.querySelector('[data-action="stop"]').click();
  await until(()=>document.querySelectorAll('.recording-row').length===2);
+ document.querySelector('[data-action="toggle-recordings"]').click();
+ assert.equal(document.querySelector('#recordings-body').hidden,true);
+ document.querySelector('[data-action="toggle-recordings"]').click();
+ assert.equal(document.querySelector('#recordings-body').hidden,false);
  const withRecordings=await device.get('talks',records[0].id);
  assert.equal(withRecordings.recordings.length,2);
  assert.notEqual(withRecordings.recordings[0].id,withRecordings.recordings[1].id);
  for(const r of withRecordings.recordings)assert.equal(await (await device.get('kv',`audio:${r.id}`)).text(),'before pause and after resume');
  const originalFetch=globalThis.fetch;let syncedFields;
  globalThis.fetch=async(path,options={})=>{if(String(path).startsWith('/api/recordings/')&&options.method==='PUT'){syncedFields=JSON.parse(options.body);return new Response(JSON.stringify({recording:{...syncedFields,revision:1}}));}throw new Error(`Unexpected network request with device audio: ${path}`);};
+ document.querySelector('[data-action="account"]').click();
  document.querySelector('[data-action="sync"]').click();
  await until(()=>!!syncedFields&&document.querySelector('[data-action="sync"]')?.disabled===false);
  assert.equal(syncedFields.recordings,undefined);assert.equal(syncedFields.hasLocalAudio,undefined);
@@ -219,5 +228,14 @@ test('mobile-ready library opens real notes and preserves typing when navigating
  document.querySelector('[data-action="bulk-delete"]').click();
  await until(()=>!document.querySelector('[data-talk="older-talk"]'));
  assert.equal(await device.get('talks','older-talk'),undefined);
+ let logoutPosted=false,logoutRedirect;
+ globalThis.fetch=async(path,options)=>{assert.equal(path,'/api/auth/logout');assert.equal(options.method,'POST');logoutPosted=true;return new Response('{"ok":true}');};
+ location.assign=url=>{logoutRedirect=url};
+ document.querySelector('[data-action="account"]').click();
+ document.querySelector('#dialog [data-action="logout"]').click();
+ await until(()=>logoutRedirect==='/#login');assert(logoutPosted);
+ assert.equal(await device.get('kv','last-account'),undefined);
+ assert(await device.get('kv',`audio:${records[0].id}`));
+
 
 });

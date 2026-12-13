@@ -1,4 +1,4 @@
-# techBible
+# takeNotes
 
 A mobile-first space to record sermons and talks, take personal notes, edit transcripts, and read selected Bible translations offline.
 
@@ -30,9 +30,9 @@ The static server cannot run auth/cloud API functions. The Bible reader starts w
 
 ## Deploy on the existing Vercel project
 
-The repository name and existing production hostname are unchanged. The product shown to users is **techBible**. `vercel.json` publishes the static frontend and routes the small Node.js auth, Bible and recording functions. Whisper, model weights, Docker services, the Bible archive and archived accounting code are excluded from the Vercel deployment.
+The repository name and existing production hostname are unchanged. The product shown to users is **takeNotes**. `vercel.json` publishes the static frontend and routes the small Node.js auth, Bible and recording functions. Whisper, model weights, Docker services, the Bible archive and archived accounting code are excluded from the Vercel deployment.
 
-1. Run [supabase/migrations/002_techbible.sql](supabase/migrations/002_techbible.sql) **once** in your Supabase SQL Editor. It adds `tb_recordings` and the private `techbible-audio` bucket. It does not delete accounts or old projects. The earlier accounting migration is not needed for a fresh techBible setup.
+1. Run [supabase/migrations/002_techbible.sql](supabase/migrations/002_techbible.sql) **once** in your Supabase SQL Editor. It adds `tb_recordings` and the private `techbible-audio` bucket. It does not delete accounts or old projects. The earlier accounting migration is not needed for a fresh takeNotes setup.
 2. Retain the existing auth environment variables below. Add the companion variables after deploying Docker.
 3. Check Supabase's project-wide Storage upload limit as well as the bucket limit. The application caps files at 128 MB; your Supabase plan/project setting can impose a lower limit. Long recordings may need shorter parts if that limit is lower.
 4. Redeploy `main` and test recording/import, cloud Sync and account isolation before using important recordings.
@@ -55,7 +55,7 @@ Never put real secrets in Git or chat. `.env.example` only documents variable na
 
 ### Existing Google/email accounts
 
-The Google callback remains `/api/auth/callback` on `APP_URL`; existing credentials and accounts continue working. You may update Google Auth Platform's app branding to techBible without changing the client secret. If you later change the domain, update `APP_URL`, the Google authorized callback and Supabase Site URL together.
+The Google callback remains `/api/auth/callback` on `APP_URL`; existing credentials and accounts continue working. You may update Google Auth Platform's app branding to takeNotes without changing the client secret. If you later change the domain, update `APP_URL`, the Google authorized callback and Supabase Site URL together.
 
 Email signup still requires Supabase **Allow new users to sign up**, **Email provider**, and **Confirm email** enabled. Set the minimum password length to 12 and the Site URL to `APP_URL`. The default confirmation email works; the optional [custom template](templates/confirm-signup.html) is rebranded. For delivery to non-team addresses, configure custom SMTP in Supabase. No billing or enterprise SSO is enabled. Password reset is still not connected.
 

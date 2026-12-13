@@ -55,3 +55,5 @@ body:has(.studio-main.has-talk) .player-dock{right:400px}body:has(.studio.bible-
 @media(max-width:700px){.studio-main.has-talk{grid-template-columns:minmax(0,1fr)}.studio-main.has-talk>.scripture-companion:not([hidden]){top:64px;height:calc(100% - 64px);width:min(100%,370px)}body:has(.studio-main.has-talk) .player-dock{right:0}.studio-main.has-talk>.studio-topbar{gap:6px}.studio-main.has-talk .topbar-tools .bible-pane-toggle{padding-inline:6px}}
 
 .studio-main.has-talk>.scripture-companion{border-left:1px solid var(--line)}
+
+.talk-editor .talk-title{font-size:28px;line-height:1.25;margin-top:0}.recordings-toggle{display:flex;align-items:center;gap:8px;text-decoration:none!important;font:18px Georgia,serif;color:#36533b}.recordings-toggle[aria-expanded=true] .icon{transform:rotate(90deg)}#recordings-body[hidden]{display:none}#dialog>.button{margin:5px 6px 5px 0}

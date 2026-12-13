@@ -1,6 +1,6 @@
 {
-  "name": "techBible \u2014 Record, reflect, read",
-  "short_name": "techBible",
+  "name": "takeNotes \u2014 Record, reflect, read",
+  "short_name": "takeNotes",
   "start_url": "/workspace.html",
   "scope": "/",
   "display": "standalone",
