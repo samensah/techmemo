@@ -1,6 +1,6 @@
 # techBible
 
-A mobile-first space to record sermons and talks, take personal notes, transcribe with self-hosted OpenAI Whisper, and read selected Bible translations offline.
+A mobile-first space to record sermons and talks, take personal notes, edit transcripts, and read selected Bible translations offline.
 
 The accounting product has been replaced. Existing sign-in accounts still work. Old TechMemo project tables are untouched, and the former API/tests are archived in `legacy/` for reference; they are not deployed or run by the new app.
 
@@ -9,12 +9,12 @@ The accounting product has been replaced. Existing sign-in accounts still work. 
 - A responsive personal library with phone navigation and an installable web-app shell.
 - Microphone recording with pause/resume and five-second audio chunks stored in IndexedDB. Available chunks are recovered when reopening after an interruption. An audio-import alternative is available.
 - Persistent device notes, timestamps, verse quotations, an editable transcript and exports of notes/audio.
-- Account-scoped device libraries and optional private cloud sync through Supabase. Audio uploads go directly to signed private Storage URLs, avoiding Vercel's request-body limits. Concurrent cloud note changes are rejected with revision checks.
+- Account-scoped device libraries and optional private cloud sync through Supabase. All recordings stay on the device; sync sends only notes and talk details. Audio upload endpoints and remote transcription are disabled. Concurrent cloud note changes are rejected with revision checks.
 - A Bible reader powered by the Free Use Bible API, including real translation metadata, book/chapter navigation and per-translation license links. The bundled John 1 BSB passage is genuine provider text, not generated content.
 - Translation selection, full chapter-by-chapter device downloads, progress/cancel/resume, removal and offline reading. A translation is marked complete only after all its chapters have been cached.
 - A Docker companion that runs local Whisper jobs and serves the entire official Bible API archive from a persistent volume.
 
-No audio is sent to OpenAI's hosted API. Whisper inference runs on the companion machine. The current transcription flow uses private Supabase audio storage as transport to that machine, so transcription requires a connection; recording, local notes and downloaded Bible reading do not.
+All new audio stays in IndexedDB on the device. Sync notes does not upload recordings. Whisper now runs on-device in a browser worker; its former cloud audio transport is disabled. Previously uploaded audio is retained and can still be played or downloaded; this update does not delete existing cloud copies.
 
 ## Quick local preview
 
@@ -24,7 +24,7 @@ npm run build
 python3 -m http.server 8080 --directory dist
 ```
 
-Open `http://localhost:8080/workspace.html`. A device-only library works without an account or cloud services. Microphone recording requires a secure context: HTTPS or localhost. An HTTP LAN IP opened on a phone generally does not qualify; use the Vercel HTTPS deployment to test the phone microphone.
+Open `http://localhost:8080/workspace.html`. Always run `npm run build` after installing dependencies: it generates the browser Whisper runtime under `assets/whisper/` and includes it in `dist/`. A source-folder preview also needs that build step. Deploy the built `dist/` output, not a source-only copy of the website. A device-only library works without an account or cloud services. Microphone recording requires a secure context: HTTPS or localhost. An HTTP LAN IP opened on a phone generally does not qualify; use the Vercel HTTPS deployment to test the phone microphone.
 
 The static server cannot run auth/cloud API functions. The Bible reader starts with a bundled catalogue and John 1; other online passages and full translation downloads require the Vercel Bible proxy or a matching API server. This avoids pretending that all Bible content is bundled into the website.
 
@@ -107,9 +107,19 @@ Whisper uses the official `openai-whisper` Python package and ffmpeg. Model weig
 docker compose exec companion python -c "import os, whisper; whisper.load_model(os.getenv('WHISPER_MODEL', 'base'), download_root='/data/models')"
 ```
 
-In the app: finish or import a recording → **Sync** → **Transcript → Transcribe with Whisper**. The server checks ownership, creates a short-lived signed audio download, and submits it to the companion. One worker processes jobs; the browser polls progress. Review and correct the output. Transcript text/timestamps are saved locally when ready; **Sync again** to store the result in the cloud. The UI prevents editing the transcript while that job is running; notes remain editable.
+Use the checkboxes in **Recordings** (all are selected by default), then choose **Transcribe** below that list. The **Transcript** tab contains only the resulting transcript, with each recording title followed by its text. The app downloads the quantized English `Xenova/whisper-tiny.en` model from Hugging Face on first use, then runs Whisper in a same-origin worker using WebAssembly on the device. Only model files are downloaded; no audio is uploaded and no companion or sign-in is needed. Model files are cached when browser storage permits. First-use model downloads need internet; later offline transcription requires the runtime and complete model to remain cached.
 
-A failed/interrupted job can be retried using the same transcription action. Job state persists across restarts; queued/running jobs become retryable failures after restart. Temporary audio files are removed after processing. Transcription job files older than seven days are removed at companion startup. Deleting a synced talk also asks the companion to remove its completed job; a running job must finish first.
+Selected recordings are decoded to 16 kHz mono locally, processed sequentially with overlapping 30-second windows, and saved as one editable transcript with recording-specific timestamps. **Cancel** stops the worker and preserves the previous transcript; failures also preserve it. Each successful transcription appends its recording titles and text to the existing transcript, preserving prior text and manual edits. Phones may be slow or run out of memory on long recordings; keep the app open and try shorter recordings if needed. The browser runtime is bundled at build time, without model weights. The Docker implementation remains for existing old jobs; new server upload/transcription endpoints remain blocked.
+
+## Multiple recordings per talk
+
+Use **Record** again after finishing to add another recording to the same talk. Each recording has its own playback control and selection checkbox. **Delete selected** removes selected audio while preserving the talk, notes and other recordings. The timer shows the current recording while capturing and the total saved duration when idle. ZIP exports include all recordings available on this device and the original cloud recording.
+
+Every recording is saved on this device only. Sync notes sends notes and talk details, without audio or the device recording list. Whisper transcription runs locally on selected recordings without uploading them. Download a ZIP to keep copies of all audio. Existing single recordings remain available, and interrupted new recordings recover into a separate clip without replacing earlier audio.
+
+## Library organization
+
+My library lists talks by title and last modified, with reversible date sorting and search. Select rows to download a ZIP of notes and available audio, archive/restore talks, delete talks, or apply named colored labels. Archived talks are available through **Archived talks**. Archive and label choices are saved per account on this device and do not sync between devices. Deleting a synced talk also removes its cloud copy; downloads fetch cloud-only audio before creating the ZIP.
 
 ## Device/offline behavior and phone limits
 
@@ -119,7 +129,7 @@ A failed/interrupted job can be retried using the same transcription action. Job
 - Browser storage can be evicted. Request persistent storage from Offline translations, and export important notes/audio. Use **Keep audio on this device** after opening a cloud recording on another phone if you want offline playback there.
 - Keep the app open while recording. Calls, screen locking, background suspension and browser crashes can interrupt capture. Periodic chunks allow best-effort recovery but cannot guarantee uninterrupted background recording or preservation of the final unsaved seconds. This is a web app, not a native background-audio service.
 - Downloading a full translation makes many chapter requests and may take time/data. Cancelling keeps partial chapters; resuming reuses them. A partial package is never marked complete.
-- Sync is explicit. New edits made while an upload is in flight remain local and are not overwritten; sync again for those edits. Concurrent cloud revisions produce a conflict instead of silently replacing another device's notes. No sharing, live collaboration, speaker diarization or AI-written sermon summaries are implemented.
+- Notes sync is explicit. New edits made while a sync is in flight remain local and are not overwritten; sync again for those edits. Concurrent cloud revisions produce a conflict instead of silently replacing another device's notes. No sharing, live collaboration, speaker diarization or AI-written sermon summaries are implemented.
 
 ## Verification
 

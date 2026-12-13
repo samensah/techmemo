@@ -32,3 +32,21 @@
 4. Inspect traffic: no OpenAI hosted transcription endpoint; no model/Bible archive in Vercel output; no server secret or companion token in browser source/storage. The companion only downloads private audio from the configured Supabase host.
 
 Automated tests do not replace these live hardware/infrastructure checks. No browser-control connection was available during implementation, and the full Bible archive/model weights were not downloaded into the development workspace.
+
+
+## On-device Whisper
+
+- On a real Android phone, record two short English clips, rename them, and check the Recordings list. Both should be selected, with Transcribe below that same list. The Transcript tab must not contain a second selection list. Deselect all: Transcribe must be greyed out.
+- Select one clip and transcribe. On first use, verify model download progress; inspect network requests to confirm there are only static runtime/model downloads and no audio upload or remote transcription requests. Verify actual recognized speech and timestamp playback against the selected clip.
+- Select both clips, transcribe again, and verify each recording title and recognized text are appended beneath the existing transcript. No replacement prompt or Transcript timestamps section should appear.
+- Cancel during download and inference. The previous transcript must remain; retry must work. Missing local audio or an unsupported codec must show an error without uploading audio.
+- After a successful run, reload with the network disconnected and retry. Offline operation requires the complete model and runtime to remain cached; browser eviction may require downloading again.
+- Check a longer recording on the target phone for memory and speed. Real-device inference and model downloads are not covered by the mocked automated tests.
+
+
+## Pane layout and Bible navigation
+
+- Open a talk on desktop. Toggle the left navigation and Bible panes independently; the editor should expand and retain unsaved typing and scroll position.
+- Scroll a long note, then a long Bible chapter. The editor and Bible content must scroll independently within the screen height; translation/book/chapter/verse controls should stay visible.
+- Check that book, chapter and verse selectors occupy one row. Select a verse: it should highlight and scroll into the Bible pane, with no chapter fetch needed. Change chapters and check the verse menu updates.
+- On a phone, use the navigation menu and Show Bible / Hide Bible controls. The Bible pane should open within the available screen height and remain dismissible from the top bar.

@@ -13,3 +13,6 @@ dist/
 bible-data/
 companion-data/
 *.zip
+
+# Generated browser Whisper runtime (npm run build)
+assets/whisper/

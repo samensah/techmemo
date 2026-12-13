@@ -30,17 +30,12 @@ test('notes and transcript writes protect revisions and validate timestamp metad
  assert.equal(updated.status,200);assert.equal(updated.body.recording.notes,fields.notes);
  for(const malformed of [{...fields,title:''},{...fields,duration:-1},{...fields,markers:[{at:NaN,text:'bad'}]},{...fields,segments:[{start:4,end:2,text:'bad'}]}])assert.throws(()=>recordingFields(malformed));
 });
-test('upload signs an owner-derived private path, rejects bad formats and oversized audio',async()=>{
- let signedPath;
- const upload=await request({method:'POST',query:{id,action:'upload'},body:{mime:'audio/webm',size:100},store:async(path,options)=>{if(options?.method==='POST'){signedPath=path;return {url:'/object/upload/sign/techbible-audio/fixed?token=test'};}return [{...row,audio_path:null}];}});
- assert.equal(upload.status,200);assert(signedPath.includes(`/techbible-audio/`));assert(signedPath.endsWith(`/${id}/recording`));
- for(const body of [{mime:'text/html',size:100},{mime:'audio/webm',size:134217729}])assert.equal((await request({method:'POST',query:{id,action:'upload'},body,store:async()=>[{...row,audio_path:null}]})).status,400);
-});
-test('transcription handoff is authenticated and uses a server-created signed audio URL',async()=>{
- let jobBody,authorization;
- const started=await request({method:'POST',query:{id,action:'transcribe'},store:async(path,options)=>path.startsWith('storage/')?{signedURL:'/object/sign/techbible-audio/own?token=private'}:options?.method==='PATCH'?[row]:[row],exchange:async(url,options)=>{assert.equal(url,'https://companion.example.com/jobs');jobBody=JSON.parse(options.body);authorization=options.headers.Authorization;return {ok:true,json:async()=>({id})}}});
- assert.equal(started.status,202);assert.equal(jobBody.id,id);assert(jobBody.audio_url.startsWith(env.SUPABASE_URL));assert.equal(authorization,`Bearer ${env.WHISPER_SERVICE_TOKEN}`);assert(!JSON.stringify(started.body).includes('private'));
- const missing=await request({method:'POST',query:{id,action:'transcribe'},config:{...env,WHISPER_SERVICE_URL:''}});assert.equal(missing.status,503);
+test('audio uploads and remote transcription are disabled before any storage or companion request',async()=>{
+ for(const action of ['upload','uploaded','transcribe']){
+  let contacted=false;
+  const result=await request({method:'POST',query:{id,action},body:{mime:'audio/webm',size:100},store:async()=>{contacted=true;return [row]},exchange:async()=>{contacted=true;}});
+  assert.equal(result.status,403);assert.equal(contacted,false);
+ }
 });
 test('mutations reject foreign origins and deletion checks the running transcription job first',async()=>{
  assert.equal((await request({method:'DELETE',query:{id},origin:'https://evil.example'})).status,403);
@@ -60,4 +55,20 @@ test('actual Bible fixture parses authentic verses without footnote objects or i
  const verses=chapterText(fixture.chapter);assert.equal(verses[0].text,'In the beginning was the Word, and the Word was with God, and the Word was God.');assert(!verses[4].text.includes('[object Object]'));
  assert.deepEqual(chapterPaths('T',[{id:'B',numberOfChapters:2,firstChapterNumber:1}]),['T/B/1.json','T/B/2.json']);
  assert.equal(timeLabel(3661),'1:01:01');assert(exportTalk({...row,transcript:'Verified transcript'}).includes('Verified transcript'));
+});
+
+test('removing cloud audio keeps the talk and notes and protects ownership, revisions, and running jobs',async()=>{
+ const calls=[];
+ const removed=await request({method:'POST',query:{id,action:'remove-audio'},body:{revision:2},store:async(path,options)=>{calls.push({path,options});if(options?.method==='PATCH')return [{...row,...options.body}];return [row];}});
+ assert.equal(removed.status,200);
+ assert.equal(removed.body.recording.notes,fields.notes);
+ assert.equal(removed.body.recording.audio_path,null);
+ assert.equal(removed.body.recording.revision,3);
+ assert(calls[0].path.includes('owner_id=eq.alice'));
+ assert(calls.some(c=>c.path==='storage/v1/object/techbible-audio'&&c.options.method==='DELETE'));
+ assert(!calls.some(c=>c.path.startsWith('rest/')&&c.options?.method==='DELETE'));
+ assert.equal((await request({method:'POST',query:{id,action:'remove-audio'},body:{revision:1}})).status,409);
+ let deleted=false;
+ const busy=await request({method:'POST',query:{id,action:'remove-audio'},body:{revision:2},store:async(_path,options)=>{if(options?.method==='DELETE')deleted=true;return [{...row,transcription_job:id}];},exchange:async()=>({ok:false,status:409})});
+ assert.equal(busy.status,409);assert.equal(deleted,false);
 });
