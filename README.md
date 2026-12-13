@@ -117,9 +117,19 @@ Use **Record** again after finishing to add another recording to the same talk. 
 
 Every recording is saved on this device only. Sync notes sends notes and talk details, without audio or the device recording list. Whisper transcription runs locally on selected recordings without uploading them. Download a ZIP to keep copies of all audio. Existing single recordings remain available, and interrupted new recordings recover into a separate clip without replacing earlier audio.
 
+## Phone home and device unlock
+
+The welcome page shows the takeNotes wordmark and Log in, Sign up, and Try without signing up. Guest access uses a separate device-only Home and does not restore a remembered account. The signed-in Home header uses the same wordmark styling. The phone navigation uses Home with a home icon.
+
+After signing in with your email, open Profile to choose **Set up PIN** or **Set up phone unlock** (when supported). These controls are also in Settings → Unlock this device. Choose and confirm a six-digit PIN, or register phone unlock without creating a PIN first. Phone unlock registers a platform WebAuthn credential: the operating system chooses Face ID, fingerprint or device-passcode verification. It requires HTTPS (or a supported localhost browser) and a compatible platform authenticator. PIN enrollment and changes require a currently verified server session. Five wrong PIN attempts trigger a persisted cooldown.
+
+Returning to the login page on the same browser offers local unlock. Use **Lock** in the profile menu or **Lock now** in Settings to lock immediately. Unlock tickets are limited to the current browser tab and expire after 15 minutes; reopening without a valid ticket prompts again. A fresh successful email/password sign-in also unlocks the local app, allowing PIN recovery in Settings. Logging out clears the remembered quick-unlock profile and ticket, so a new email sign-in is required.
+
+This is an app lock for saved device content, not encryption of IndexedDB and not a replacement for server authentication. PIN/phone unlock never creates or extends a cloud session; cloud sync requires a valid server session. A forgotten PIN can be recovered by signing in with email again. Clearing site storage removes both the lock configuration and local recordings, so export important recordings first.
+
 ## Library organization
 
-My library lists talks by title and last modified, with reversible date sorting and search. Select rows to download a ZIP of notes and available audio, archive/restore talks, delete talks, or apply named colored labels. Archived talks are available through **Archived talks**. Archive and label choices are saved per account on this device and do not sync between devices. Deleting a synced talk also removes its cloud copy; downloads fetch cloud-only audio before creating the ZIP.
+My library lists talks by title and last modified, with reversible date sorting and search. Select rows to download a ZIP of notes and available audio, delete talks, or apply named colored labels. Archiving has been removed; previously archived talks appear on Home again. Label choices are saved per account on this device and do not sync between devices. Deleting a synced talk also removes its cloud copy; downloads fetch cloud-only audio before creating the ZIP.
 
 ## Device/offline behavior and phone limits
 

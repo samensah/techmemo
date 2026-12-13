@@ -25,18 +25,36 @@ test('mobile-ready library opens real notes and preserves typing when navigating
  await import('../assets/app.js');
  const until=async condition=>{for(let i=0;i<80&&!condition();i++)await new Promise(resolve=>setTimeout(resolve,5));assert(condition());};
  await until(()=>!!document.querySelector('.library-page'));
+ assert(!document.querySelector('#studio-navigation'));
+ assert.equal(document.querySelector('.studio-topbar>div>span').textContent,'takeNotes');
+ assert(document.querySelector('.studio-topbar .take-notes-wordmark>span'));
+ assert(!document.querySelector('.library-search-row [data-action="toggle-archive"]'));
+ assert(!document.querySelector('[data-action="toggle-archive"]'));
+ assert(!document.querySelector('[data-action="bulk-archive"]'));
+ assert.equal(document.querySelector('.mobile-nav [data-action="account"]').textContent,'Profile');
+ assert(!document.querySelector('.mobile-nav [data-route="downloads"]'));
+ document.querySelector('.mobile-nav [data-action="account"]').click();
+ assert(document.querySelector('#dialog [data-action="logout"]'));
+ document.querySelector('#dialog').close();
  assert.equal(document.querySelectorAll('.mobile-nav button').length,4);
+ assert.equal(document.querySelector('.mobile-nav [data-route="library"]').textContent,'Home');
+ assert(document.querySelector('.mobile-nav [data-route="library"] svg'));
  assert.match(document.body.textContent,/takeNotes/);assert(!document.body.textContent.includes('Northstar'));
  document.querySelector('[data-action="new-talk"]').click();
  await until(()=>!!document.querySelector('#talk-notes'));
  const field=document.querySelector('#talk-notes');field.value='A reflection written just before switching pages.';field.dispatchEvent(new window.Event('input',{bubbles:true}));
  document.querySelector('[data-route="bible"]').click();
  await until(()=>!!document.querySelector('.bible-page'));
+ assert(!document.querySelector('.bible-page .eyebrow'));
+ assert.equal(document.querySelector('.bible-page h1').textContent,'The Bible');
+ assert(document.querySelector('.full-reader .reader-selectors'));
+ assert(document.querySelector('.full-reader .reader-content'));
  const device=await import('../assets/device.mjs');
  const records=await device.library('studio-alice');assert.equal(records.length,1);assert.equal(records[0].notes,field.value);
  assert.match(document.querySelector('.reader-content').textContent,/In the beginning was the Word/);
  location.hash=`talk/${records[0].id}`;await until(()=>!!document.querySelector('#talk-notes'));
  assert(!document.querySelector('.talk-heading'));
+ assert(!document.querySelector('.editor-foot'));
  assert(!document.querySelector('[data-tab="scripture"]'));
  assert(!document.querySelector('.tiny-check'));
  const notesBeforeToggle=document.querySelector('#talk-notes').value;
@@ -130,7 +148,6 @@ test('mobile-ready library opens real notes and preserves typing when navigating
  globalThis.fetch=originalFetch;
  const recordingName=document.querySelectorAll('[data-recording-name]')[1];
  recordingName.value='Closing prayer';recordingName.dispatchEvent(new window.Event('input',{bubbles:true}));
- await until(()=>document.querySelector('#device-save').textContent==='Kept on this device');
  document.querySelector('[data-tab="transcript"]').click();
  assert.equal(document.querySelectorAll('[data-select-recording]:checked').length,2);
  assert.equal(document.querySelector('[data-action="transcribe"]').disabled,false);
@@ -178,7 +195,7 @@ test('mobile-ready library opens real notes and preserves typing when navigating
  assert.equal((await device.get('talks',records[0].id)).notes,'New notes typed during a pending upload.');
  assert(await device.get('kv',`audio:${records[0].id}`));
 
- // Library rows sort by modification time and keep archive/label choices in storage.
+ // Library rows sort by modification time and keep label choices in storage.
  const older={...records[0],id:'older-talk',title:'Older talk',updated_at:'2020-01-01T00:00:00Z',revision:undefined};
  await device.put('talks',older);
  location.hash='library';
@@ -215,15 +232,6 @@ test('mobile-ready library opens real notes and preserves typing when navigating
  document.querySelector('[data-action="bulk-tag-0"]').click();
  await until(()=>document.querySelector('#tag-menu').hidden);
  assert.equal((await device.get('kv','library-meta:studio-alice'))['older-talk'].labels[0].color,'#123456');
- document.querySelector('[data-action="bulk-archive"]').click();
- await until(()=>!document.querySelector('[data-talk="older-talk"]'));
- assert.equal((await device.get('kv','library-meta:studio-alice'))['older-talk'].archived,true);
- document.querySelector('[data-action="toggle-archive"]').click();
- assert.equal(document.querySelector('[data-talk]').textContent,'Older talk');
- choose('older-talk');document.querySelector('[data-action="bulk-archive"]').click();
- await until(()=>!document.querySelector('[data-talk]'));
- document.querySelector('[data-action="toggle-archive"]').click();
- choose('older-talk');
  globalThis.confirm=()=>true;
  document.querySelector('[data-action="bulk-delete"]').click();
  await until(()=>!document.querySelector('[data-talk="older-talk"]'));

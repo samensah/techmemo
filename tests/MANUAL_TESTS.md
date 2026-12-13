@@ -50,3 +50,12 @@ Automated tests do not replace these live hardware/infrastructure checks. No bro
 - Scroll a long note, then a long Bible chapter. The editor and Bible content must scroll independently within the screen height; translation/book/chapter/verse controls should stay visible.
 - Check that book, chapter and verse selectors occupy one row. Select a verse: it should highlight and scroll into the Bible pane, with no chapter fetch needed. Change chapters and check the verse menu updates.
 - On a phone, use the navigation menu and Show Bible / Hide Bible controls. The Bible pane should open within the available screen height and remain dismissible from the top bar.
+
+
+## Phone unlock and minimal login
+
+- Sign in with a verified email account, then set a six-digit PIN in Settings. Lock from the profile menu; ensure the Home list, notes and recordings are absent until unlocked.
+- Close/reopen in the same browser: unlock with the PIN. Wrong PINs must not display content; five attempts trigger cooldown.
+- Enable phone unlock on a real HTTPS phone. Verify the platform Face ID/fingerprint/passcode prompt opens Home only after successful verification. Cancelling must keep the app locked with PIN fallback.
+- Expire the server session and unlock locally: saved content must open, but cloud sync must still require email sign-in. Log out: quick unlock must not silently reopen the signed-out account.
+- Choose Use email instead and sign in with the correct password to recover a forgotten PIN. Login should show takeNotes and compact controls without the marketing copy.
