@@ -127,6 +127,12 @@ Returning to the login page on the same browser offers local unlock. Use **Lock*
 
 This is an app lock for saved device content, not encryption of IndexedDB and not a replacement for server authentication. PIN/phone unlock never creates or extends a cloud session; cloud sync requires a valid server session. A forgotten PIN can be recovered by signing in with email again. Clearing site storage removes both the lock configuration and local recordings, so export important recordings first.
 
+## Editing responsiveness
+
+Typing changes are held in memory and saved after a 350 ms pause, with a two-second maximum delay during continuous typing. Pending edits flush when leaving a field or talk, creating/importing another talk, syncing, locking or logging out, and on page lifecycle events. Browser shutdown or crashes still cannot guarantee the final unsaved input.
+
+Pane toggles, recording/library selection and verse selection update existing controls without recreating the editor. Tab switches replace only the editor body. Phone Home rows put the modified date below the title while retaining date sorting, checkboxes and labels.
+
 ## Library organization
 
 My library lists talks by title and last modified, with reversible date sorting and search. Select rows to download a ZIP of notes and available audio, delete talks, or apply named colored labels. Archiving has been removed; previously archived talks appear on Home again. Label choices are saved per account on this device and do not sync between devices. Deleting a synced talk also removes its cloud copy; downloads fetch cloud-only audio before creating the ZIP.

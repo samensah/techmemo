@@ -59,3 +59,10 @@ Automated tests do not replace these live hardware/infrastructure checks. No bro
 - Enable phone unlock on a real HTTPS phone. Verify the platform Face ID/fingerprint/passcode prompt opens Home only after successful verification. Cancelling must keep the app locked with PIN fallback.
 - Expire the server session and unlock locally: saved content must open, but cloud sync must still require email sign-in. Log out: quick unlock must not silently reopen the signed-out account.
 - Choose Use email instead and sign in with the correct password to recover a forgotten PIN. Login should show takeNotes and compact controls without the marketing copy.
+
+
+## Phone responsiveness
+
+- On a real phone, type a long note while recording. Toggle either pane and select/deselect recordings; the notes field should stay mounted, with its text, cursor and scroll retained. Keyboard focus should remain when the interaction permits it.
+- Type and immediately navigate away, create a new talk, import audio, sync, lock or log out. Reopen the original talk and verify the final edit was saved. Test continuous typing and a background/foreground cycle.
+- On a 320–430 px phone viewport, verify Home rows show the title with the date below, aligned checkboxes/tags, a usable date-sort control, and no horizontal overflow. Verify checkbox selection does not reset search or replace rows.
